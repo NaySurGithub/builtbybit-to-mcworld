@@ -6,7 +6,9 @@
   const RESOURCE_PATH = /^\/resources\/[^/]+\.\d+\/?$/; // e.g. /resources/some-map.94540/
   const CACHE_KEY = "mcw3d-cache";
   const MAX_PAGES = 15; // safety limit per click
-  const CONCURRENCY = 4;
+  const CONCURRENCY = 1;      // one request at a time: BuiltByBit answers 429 (too many requests) otherwise
+  const DELAY_MS = 1500;      // pause between requests
+  const MAX_RETRIES = 4;
 
   // The real 3D Preview: the "3D Preview" tab link to the Sketchfab model, or the embedded #sketchfabPane.
   function previewUidFromDoc(doc) {
@@ -37,13 +39,24 @@
 
   async function hasPreview(path, cache) {
     if (path in cache) return cache[path];
-    let res;
-    try { res = await fetch(path, { credentials: "include" }); } catch { stats.failed++; return null; }
-    if (!res.ok) { stats.failed++; stats.lastStatus = res.status; return null; } // not cached
+    let res = null;
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      await sleep(DELAY_MS);
+      try { res = await fetch(path, { credentials: "include" }); } catch { res = null; }
+      if (res && res.ok) break;
+      if (res && res.status === 429) {
+        // wait longer each time, honouring Retry-After when the server gives it
+        const ra = Number(res.headers.get("Retry-After")) || 0;
+        await sleep(Math.max(ra * 1000, 10000 * (attempt + 1)));
+      }
+    }
+    if (!res || !res.ok) { stats.failed++; stats.lastStatus = res ? res.status : "network"; return null; } // not cached
     const has = previewUidFromDoc(new DOMParser().parseFromString(await res.text(), "text/html")) !== null;
     cache[path] = has;
     return has;
   }
+
+  function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
   function pageUrl(n) {
     const u = new URL(location.href);
