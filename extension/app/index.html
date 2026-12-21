@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketchfab → Minecraft world</title>
+<style>
+  :root { --bg:#f4f6fa; --card:#fff; --fg:#162033; --muted:#5d6880; --acc:#1f9d63; --acc2:#2f6fd6; --bad:#c83e2e; --line:#d9dfea; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0e1219; --card:#172031; --fg:#eef2f9; --muted:#9dabc4; --acc:#3fbf82; --acc2:#5b8fea; --bad:#ef6b5b; --line:#2b3a52; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:18px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 18px 60px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 22px; margin: 0 0 6px; }
+  p { margin: 0 0 10px; }
+  .lead { color: var(--muted); font-size: 19px; margin-bottom: 22px; }
+  .progress { display:flex; gap:10px; margin-bottom: 22px; }
+  .progress > div { flex:1; text-align:center; padding:10px 6px; border-radius:12px; border:2px solid var(--line); color:var(--muted); font-weight:600; font-size:16px; }
+  .progress > div.on { border-color: var(--acc2); color: var(--fg); }
+  .progress > div.done { border-color: var(--acc); color: var(--acc); }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; margin-bottom: 18px; }
+  .big-num { display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; border-radius:50%; background: var(--acc2); color:#fff; font-weight:700; margin-right:10px; vertical-align: middle; }
+  .two { display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  @media (max-width: 640px) { .two { grid-template-columns: 1fr; } }
+  .option { border:2px solid var(--line); border-radius:14px; padding:16px; }
+  .option h3 { font-size: 19px; margin: 0 0 6px; }
+  .option .muted { color: var(--muted); font-size: 16px; margin: 0 0 10px; }
+
+  input[type=text], input[type=number] {
+    width:100%; padding:14px 14px; border-radius:12px; border:2px solid var(--line);
+    background: var(--bg); color: var(--fg); font: inherit;
+  }
+  label { display:block; font-weight:600; margin: 0 0 6px; }
+  .check { display:flex; gap:10px; align-items:flex-start; margin: 12px 0; font-size: 18px; }
+  .check input { width:22px; height:22px; margin-top:3px; }
+
+  button, .btn { font: inherit; font-weight:700; padding: 14px 22px; border-radius: 12px; border: 0; background: var(--acc); color:#fff; cursor:pointer; text-decoration:none; display:inline-block; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.secondary { background: transparent; color: var(--fg); border: 2px solid var(--line); }
+  button.blue { background: var(--acc2); }
+  .btns { display:flex; gap:10px; flex-wrap:wrap; margin-top: 16px; }
+  .btns button { flex: 1 1 auto; }
+
+  .drop { border: 2px dashed var(--line); border-radius: 14px; padding: 28px 16px; text-align:center; color: var(--muted); font-size: 17px; cursor: pointer; }
+  .tutorial { display:block; text-align:center; margin: 0 0 22px; font-size: 19px; }
+  .hint { color: var(--muted); font-size: 16px; margin-top: 10px; }
+  .msg { font-size: 17px; margin-top: 10px; padding: 12px; border-radius: 10px; background: rgba(31,157,99,.10); }
+  .err { color: var(--bad); font-size: 17px; margin-top: 12px; font-weight: 600; }
+
+  .model { font-size: 22px; font-weight: 700; margin: 4px 0; }
+  .muted { color: var(--muted); }
+  .checks .row { display:flex; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); font-size: 17px; }
+  .checks .row:last-child { border-bottom:0; }
+  .dot { width:26px; height:26px; border-radius:50%; text-align:center; line-height:26px; font-weight:700; color:#fff; flex: 0 0 26px; }
+  .dot.ok { background: var(--acc); } .dot.ko { background: var(--bad); }
+  pre { background: var(--bg); border:1px solid var(--line); border-radius:12px; padding:12px; max-height: 260px; overflow:auto; font-size:14px; white-space:pre-wrap; margin: 12px 0 0; }
+  img#prev { max-width:100%; border-radius:12px; border:1px solid var(--line); margin-top:14px; }
+  details summary { cursor: pointer; font-weight: 600; margin-top: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Turn a 3D map into a Minecraft world</h1>
+  <p class="lead">Paste a link or drop a file. Everything happens in your browser, nothing is uploaded.</p>
+
+  <div class="progress">
+    <div id="s1">1. Get the model</div>
+    <div id="s2">2. Confirm</div>
+    <div id="s3">3. Convert</div>
+  </div>
+
+  <a class="btn blue tutorial" href="tutorial.html">Not sure? Open the step-by-step tutorial →</a>
+
+  <!-- STEP 1: get the model -->
+  <section class="card" id="entry">
+    <h2><span class="big-num">1</span>Choose your model</h2>
+    <p class="muted">Only Minecraft maps exported from Mineways can be converted.</p>
+    <div class="two">
+      <div class="option">
+        <h3>I have a link</h3>
+        <p class="muted">A Sketchfab link. From BuiltByBit, use the share link (see the tutorial).</p>
+        <label for="link">Paste the skfb.ly or sketchfab.com link</label>
+        <input type="text" id="link" placeholder="https://skfb.ly/pRvJS" autocomplete="off">
+        <div class="btns"><button id="openLink" class="blue">Open the model</button></div>
+        <p class="hint" id="linkHint" hidden><b>Next:</b> in the tab that opened, click the green <b>“Send to mcworld”</b> button in your bookmarks bar.</p>
+      </div>
+      <div class="option">
+        <h3>I have a file</h3>
+        <p class="muted">A .zip or .glb you already downloaded.</p>
+        <div class="drop" id="drop">Drop the file here</div>
+      </div>
+    </div>
+    <details>
+      <summary>What is the “Send to mcworld” button?</summary>
+      <p class="hint">It is a button you save once in your bookmarks bar. <a href="bookmarklet.html">Get it here</a>. Then, on a Sketchfab model page, click it.</p>
+    </details>
+  </section>
+
+  <!-- STEP 2: confirm -->
+  <section class="card" id="c1" hidden>
+    <h2><span class="big-num">2</span>Is this the right model?</h2>
+    <div class="model" id="mName"></div>
+    <div class="muted" id="mAuthor"></div>
+    <div class="btns">
+      <button id="c1ok">Yes, that's it</button>
+      <button class="secondary" id="reset1">No, another model</button>
+    </div>
+  </section>
+
+  <section class="card" id="c2" hidden>
+    <h2><span class="big-num">2</span>Do you have the rights?</h2>
+    <p>You need the right to use this model (you made it, or its license allows it).</p>
+    <label class="check"><input type="checkbox" id="rights"> <span>Yes, I have the rights.</span></label>
+    <div class="btns">
+      <button id="c2ok" disabled>Continue</button>
+    </div>
+  </section>
+
+  <section class="card" id="c3" hidden>
+    <h2><span class="big-num">3</span>Settings</h2>
+    <p class="muted">Keep the defaults if you are not sure.</p>
+    <label for="wname">World name</label>
+    <input type="text" id="wname" maxlength="60">
+    <div class="two">
+      <div>
+        <label for="biome">Biome</label>
+        <input type="number" id="biome" value="1" min="0">
+        <p class="hint">1 = plains, 12 = snow</p>
+      </div>
+      <div>
+        <label for="yoff">Height offset</label>
+        <input type="number" id="yoff" min="-64" max="319" placeholder="auto">
+        <p class="hint">Leave empty for automatic</p>
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" id="nofill"> <span>Hollow shell (do not fill the inside of buildings)</span></label>
+    <div class="btns">
+      <button id="c3ok">Start the conversion</button>
+      <button class="secondary" id="back3">Back</button>
+    </div>
+  </section>
+
+  <!-- STEP 3: progress and result -->
+  <section class="card" id="run" hidden>
+    <h2><span class="big-num">3</span><span id="stageLine">…</span></h2>
+    <p class="hint">Keep this tab open. Big maps take a few minutes.</p>
+    <details>
+      <summary>Show details</summary>
+      <pre id="log"></pre>
+    </details>
+  </section>
+
+  <section class="card" id="result" hidden>
+    <h2>Done</h2>
+    <div class="checks" id="checks"></div>
+    <div class="btns">
+      <a id="dl" class="btn" href="#" download="world.mcworld">Download the world (.mcworld)</a>
+    </div>
+    <p class="hint">Double-click the .mcworld file to open it in Minecraft.</p>
+    <img id="prev" alt="Map preview" hidden>
+  </section>
+
+  <div class="err" id="err"></div>
+</main>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

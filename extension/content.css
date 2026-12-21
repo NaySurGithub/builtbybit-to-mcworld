@@ -1,0 +1,7 @@
+#mcworld-convert {
+  position: fixed; right: 18px; bottom: 18px; z-index: 2147483647;
+  padding: 14px 20px; border: 0; border-radius: 12px;
+  background: #1f9d63; color: #fff; font: 700 16px system-ui, sans-serif;
+  box-shadow: 0 6px 20px rgba(0,0,0,.35); cursor: pointer;
+}
+#mcworld-convert:disabled { opacity: .6; cursor: default; }

@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Sketchfab to mcworld (BuiltByBit)",
+  "version": "1.0.0",
+  "description": "On a BuiltByBit map page, convert its 3D preview model into a Minecraft Bedrock world (.mcworld).",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://builtbybit.com/*",
+    "https://sketchfab.com/*",
+    "https://media.sketchfab.com/*",
+    "https://static.sketchfab.com/*"
+  ],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [
+    {
+      "matches": ["https://builtbybit.com/resources/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}

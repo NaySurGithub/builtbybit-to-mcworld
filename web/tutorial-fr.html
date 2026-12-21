@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutoriel pas à pas : Sketchfab → mcworld</title>
+<style>
+  :root { --bg:#f4f5f8; --card:#fff; --fg:#1d2330; --muted:#65708a; --acc:#1f9d63; --line:#dde1ea; --chrome:#dfe3ea; --tab:#fff; --bar:#f1f3f6; --bm:#e9edf3; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1218; --card:#181d27; --fg:#e7eaf2; --muted:#9aa3b8; --acc:#4cc38a; --line:#2a3140; --chrome:#262c38; --tab:#303847; --bar:#1f2430; --bm:#2a3140; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 system-ui,-apple-system,sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 16px 60px; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  h2 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 22px; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+  .num { display:inline-block; width:30px; height:30px; line-height:30px; text-align:center; border-radius:50%; background: var(--acc); color:#fff; font-weight:700; margin-right:8px; }
+  .keys { display:inline-block; padding:2px 8px; border:1px solid var(--line); border-bottom-width:3px; border-radius:6px; font:600 14px/1.4 ui-monospace,Menlo,monospace; background: var(--bar); color: var(--fg); }
+  .hint { color: var(--muted); font-size: 14px; margin-top: 8px; }
+  .warn { border-left: 4px solid #e0a13a; padding: 8px 12px; background: rgba(224,161,58,.08); border-radius: 6px; margin-top: 10px; font-size: 14px; }
+  .ok { border-left: 4px solid var(--acc); padding: 8px 12px; background: rgba(31,157,99,.08); border-radius: 6px; margin-top: 10px; font-size: 14px; }
+  button { font: inherit; padding: 9px 14px; border-radius: 8px; border: 0; background: var(--acc); color:#fff; cursor:pointer; }
+  button.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+
+  /* ---- mini Chrome (macOS) scene, looped animation ---- */
+  .scene { position: relative; background: var(--chrome); border-radius: 10px; padding: 10px 10px 0; margin: 12px 0 4px; overflow: hidden; height: 190px; user-select:none; }
+  .dots { display:flex; gap:6px; margin: 2px 4px 8px; }
+  .dots i { width:11px; height:11px; border-radius:50%; background:#ff5f57; display:block; }
+  .dots i:nth-child(2){ background:#febc2e; } .dots i:nth-child(3){ background:#28c840; }
+  .addr { background: var(--tab); border-radius: 8px; padding: 7px 12px; font: 14px ui-monospace,Menlo,monospace; color: var(--muted); display:flex; align-items:center; gap:8px; position:relative; }
+  .addr b { color: var(--fg); font-weight:600; }
+  .bmbar { margin-top: 8px; background: var(--bar); border-radius: 6px; padding: 6px 8px; display:flex; gap:8px; align-items:center; min-height: 34px; font-size: 13px; }
+  .bmbar .bm { background: var(--bm); border-radius: 5px; padding: 3px 9px; color: var(--fg); white-space:nowrap; }
+  .bmbar .bm.new { background: var(--acc); color:#fff; }
+  .page { margin-top: 10px; background: var(--tab); border-radius: 8px; height: 70px; padding: 10px; color: var(--muted); font-size: 13px; }
+  .cursor { position:absolute; width: 18px; height: 18px; pointer-events:none; }
+  .cursor::before { content:""; position:absolute; left:0; top:0; border: 8px solid transparent; border-bottom: 16px solid #fff; transform: rotate(-35deg); filter: drop-shadow(0 0 1px #000); }
+  .ring { position:absolute; width: 30px; height: 30px; border-radius:50%; border: 3px solid var(--acc); transform: translate(-50%,-50%); opacity:0; }
+
+  /* scene A: show the bookmarks bar with a keyboard shortcut */
+  .sA .kbd { position:absolute; right:14px; top: 14px; }
+  .sA .bmbar { animation: showbar 6s infinite; }
+  @keyframes showbar { 0%,30% { opacity:0; } 40%,95% { opacity:1; } 100% { opacity:0; } }
+
+  /* scene B: drag the green link onto the bookmarks bar */
+  .sB .drag { position:absolute; left: 14px; top: 110px; background: var(--acc); color:#fff; border-radius:8px; padding:6px 10px; font-size:13px; font-weight:600; animation: drag 5s infinite ease-in-out; }
+  @keyframes drag { 0% { transform: translate(0,0); } 20% { transform: translate(0,0); } 70% { transform: translate(160px,-80px); } 100% { transform: translate(160px,-80px); } }
+  .sB .newbm { animation: appear 5s infinite; opacity:0; }
+  @keyframes appear { 0%,70% { opacity:0; } 80%,100% { opacity:1; } }
+
+  /* scene C: click the bookmark on the Sketchfab page */
+  .sC .cursor { animation: move 4s infinite ease-in-out; }
+  @keyframes move { 0% { left: 40px; top: 150px; } 50% { left: 120px; top: 60px; } 60%,100% { left: 120px; top: 60px; } }
+  .sC .ring { left: 120px; top: 67px; animation: ping 4s infinite; }
+  @keyframes ping { 0%,50% { opacity:0; transform: translate(-50%,-50%) scale(.5); } 55% { opacity:1; transform: translate(-50%,-50%) scale(1); } 70%,100% { opacity:0; transform: translate(-50%,-50%) scale(1.8); } }
+
+  /* scene D: popup-blocked icon in the address bar */
+  .sD .pop { position:absolute; right: 14px; top: 54px; background: #fbe9e7; color:#b3261e; border-radius: 6px; padding: 4px 8px; font-size: 12px; animation: blink 4s infinite; }
+  @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:.25; } }
+  .sD .cursor { animation: move2 4s infinite ease-in-out; }
+  @keyframes move2 { 0%,40% { left: 400px; top: 40px; } 60%,100% { left: 470px; top: 30px; } }
+
+  .loop-note { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .copy-box { display:flex; gap:8px; margin-top: 10px; flex-wrap: wrap; }
+  textarea { width:100%; height: 70px; font: 12px ui-monospace,Menlo,monospace; background: var(--bg); color: var(--fg); border:1px solid var(--line); border-radius:8px; padding:8px; }
+  code { font-size: 14px; }
+  ul, ol { padding-left: 20px; margin: 8px 0; }
+  li { margin: 4px 0; }
+  .toc a { color: var(--acc); }
+  .lang { font-size: 14px; margin: 0 0 8px; }
+  .lang a { color: var(--acc); }
+</style>
+</head>
+<body>
+<main>
+  <p class="lang"><a href="tutorial.html">English</a> · <b>Français</b></p>
+  <h1>Tutoriel : Sketchfab → fichier Minecraft (.mcworld)</h1>
+  <p class="sub">Pas à pas, sur Google Chrome (Windows, Mac ou Linux). Chaque étape a une petite animation : elle tourne en boucle. Mac : touche <b>⌘</b>. Windows / Linux : touche <b>Ctrl</b>.</p>
+
+  <section class="step">
+    <p class="hint">Ce qu'il faut : Google Chrome, un compte Sketchfab (non nécessaire pour les modèles publics), et le modèle à convertir (une map Minecraft exportée par Mineways).</p>
+    <p class="toc">Sommaire : <a href="#s1">1</a> · <a href="#s2">2</a> · <a href="#s3">3</a> · <a href="#s4">4</a> · <a href="#s5">5</a> · <a href="#s6">6</a> · <a href="#s7">7</a> · <a href="#s8">8</a></p>
+  </section>
+
+  <section class="step" id="s1">
+    <h2><span class="num">1</span>Afficher la barre de favoris</h2>
+    <p>Appuie sur <span class="keys">Ctrl</span> + <span class="keys">⇧</span> + <span class="keys">B</span> (Windows / Linux) ou <span class="keys">⌘</span> + <span class="keys">⇧</span> + <span class="keys">B</span> (Mac). La barre de favoris apparaît sous la barre d'adresse.</p>
+    <div class="scene sA">
+      <div class="dots"><i></i><i></i><i></i></div>
+      <div class="addr">🔒 <b>sketchfab.com</b>/models/…</div>
+      <div class="bmbar"><span class="bm">Favoris</span><span class="bm">…</span></div>
+      <div class="page">Page du modèle</div>
+    </div>
+    <p class="loop-note">Animation : la barre apparaît et disparaît.</p>
+    <div class="warn">Si la barre est déjà visible, ne refais rien.</div>
+  </section>
+
+  <section class="step" id="s2">
+    <h2><span class="num">2</span>Installer le bouton « Envoyer vers mcworld »</h2>
+    <ol>
+      <li>Ouvre la page <a href="bookmarklet.html">bookmarklet</a>.</li>
+      <li>Tu vois un gros bouton vert <b>« Envoyer vers mcworld »</b>.</li>
+      <li><b>Maintiens le clic gauche</b> dessus, glisse-le jusqu'à la barre de favoris, puis <b>relâche</b>.<br><span class="hint">Pas de barre ? Clic droit sur le bouton → « Copier le lien », puis plan B en bas.</span></li>
+    </ol>
+    <div class="scene sB">
+      <div class="dots"><i></i><i></i><i></i></div>
+      <div class="addr">🔒 <b>naysurgithub.github.io</b>/sketchfab-to-mcworld/bookmarklet</div>
+      <div class="bmbar"><span class="bm newbm new">Envoyer vers mcworld</span><span class="bm">…</span></div>
+      <div class="page"><span class="drag">Envoyer vers mcworld</span></div>
+    </div>
+    <p class="loop-note">Animation : le bouton vert part sur la barre de favoris.</p>
+    <div class="warn"><b>Pas de bouton dans la barre ?</b> Fais <span class="keys">Ctrl</span>+<span class="keys">⇧</span>+<span class="keys">B</span> (ou ⌘+⇧+B sur Mac) pour afficher la barre. Si le glisser ne marche pas : voir la section « Plan B » en bas.</div>
+  </section>
+
+  <section class="step" id="s3">
+    <h2><span class="num">3</span>Ouvrir la page du modèle Sketchfab</h2>
+    <ol>
+      <li><b>Depuis une map BuiltByBit</b> (exemple : <code>https://builtbybit.com/resources/1000-x-1000-faction-spawn-warzone.94540/?ref=discover</code>) :
+  <ol type="a">
+    <li>Clique sur <b>« 3D Preview »</b> (à côté de « Carousel »).</li>
+    <li>Clique sur l'icône <b>partage</b> (en haut à droite de la preview).</li>
+    <li>Une boîte affiche <b>« Link https://skfb.ly/… »</b>. Clique sur <b>COPY</b>.</li>
+    <li>Colle ce lien <code>skfb.ly</code> dans la <b>zone de lien</b> de la page convertisseur, puis clique <b>Ouvrir le lien</b>. La page du modèle Sketchfab s'ouvre.</li>
+  </ol>
+  <img src="img/bbb-3d-preview.png" alt="BuiltByBit : bouton 3D Preview" style="max-width:100%;border-radius:8px;border:1px solid var(--line);margin:6px 0">
+  <img src="img/bbb-share-link.png" alt="BuiltByBit : boîte de lien avec COPY" style="max-width:100%;border-radius:8px;border:1px solid var(--line);margin:6px 0">
+</li>
+<li>Ou un lien Sketchfab directement (<code>sketchfab.com/models/…</code> ou <code>skfb.ly/…</code>).</li>
+      <li>Attends que la page soit chargée (le modèle 3D s'affiche).</li>
+    </ol>
+    <p class="hint">BuiltByBit : le favori ouvre d'abord la page Sketchfab du modèle. Reclique sur le favori là-bas.<br>Si tu as un lien <code>skfb.ly</code> : il redirige tout seul vers la page du modèle, rien à faire.</p>
+  </section>
+
+  <section class="step" id="s4">
+    <h2><span class="num">4</span>Cliquer sur le favori</h2>
+    <ol>
+      <li>Dans la barre de favoris, clique sur <b>« Envoyer vers mcworld »</b>.</li>
+      <li>Une nouvelle fenêtre (un onglet) s'ouvre : c'est le convertisseur.</li>
+    </ol>
+    <div class="scene sC">
+      <div class="dots"><i></i><i></i><i></i></div>
+      <div class="addr">🔒 <b>sketchfab.com</b>/models/…</div>
+      <div class="bmbar"><span class="bm new">Envoyer vers mcworld</span></div>
+      <div class="page">Modèle 3D</div>
+      <span class="ring"></span>
+      <span class="cursor"></span>
+    </div>
+    <p class="loop-note">Animation : le curseur clique sur le favori.</p>
+    <div class="warn"><b>Rien ne s'ouvre ?</b> Chrome a bloqué la fenêtre. Voir l'étape 5.</div>
+  </section>
+
+  <section class="step" id="s5">
+    <h2><span class="num">5</span>Autoriser les pop-ups (une seule fois)</h2>
+    <ol>
+      <li>Regarde la barre d'adresse : une icône <b>« pop-up bloqué »</b> apparaît à droite.</li>
+      <li>Clique dessus, puis <b>« Toujours autoriser les pop-ups et redirections de sketchfab.com »</b>, puis <b>Terminé</b>.</li>
+      <li>Reclique sur le favori « Envoyer vers mcworld ».</li>
+    </ol>
+    <div class="scene sD">
+      <div class="dots"><i></i><i></i><i></i></div>
+      <div class="addr">🔒 <b>sketchfab.com</b>/models/…<span class="pop">⊘ pop-up bloqué</span></div>
+      <div class="page">Clique sur l'icône, puis « Toujours autoriser ».</div>
+      <span class="cursor"></span>
+    </div>
+    <p class="loop-note">Animation : le curseur va sur l'icône de pop-up.</p>
+  </section>
+
+  <section class="step" id="s6">
+    <h2><span class="num">6</span>Dans la fenêtre du convertisseur</h2>
+    <ol>
+      <li><b>Confirmation 1/3</b> : vérifie le nom et l'auteur, puis clique <b>« Yes, that's it »</b>.</li>
+      <li><b>Confirmation 2/3</b> : coche la case « I confirm I have the rights », puis <b>« Continue »</b>.</li>
+      <li><b>Confirmation 3/3</b> : garde les réglages (nom, biome 1), puis <b>« Start conversion »</b>.</li>
+    </ol>
+    <div class="warn">Ne ferme pas la fenêtre pendant le téléchargement. Un gros modèle (1 Go) prend plusieurs minutes et beaucoup de mémoire : ferme les autres onglets lourds.</div>
+  </section>
+
+  <section class="step" id="s7">
+    <h2><span class="num">7</span>Récupérer le .mcworld</h2>
+    <ol>
+      <li>Attends la fin : la liste « Checks » doit être toute verte (✓).</li>
+      <li>Clique sur <b>« Download the .mcworld »</b>. Le fichier arrive dans ton dossier Téléchargements (Downloads).</li>
+    </ol>
+    <div class="ok">✓ Les 4 vérifications : téléchargement, détection Minecraft, conversion, monde Bedrock.</div>
+  </section>
+
+  <section class="step" id="s8">
+    <h2><span class="num">8</span>Ouvrir le monde dans Minecraft</h2>
+    <ol>
+      <li>Double-clique sur le fichier <code>.mcworld</code>. Minecraft Bedrock (Windows, Android, iOS ou Mac) s'ouvre et importe le monde.</li>
+      <li>Dans Minecraft, va dans <b>Jouer</b>, repère le monde importé, puis lance-le.</li>
+    </ol>
+  </section>
+
+  <section class="step" id="plan-b">
+    <h2>Plan B : créer le favori à la main</h2>
+    <p>Si tu n'arrives pas à glisser le bouton :</p>
+    <ol>
+      <li>Clique le bouton ci-dessous pour copier le code.</li>
+      <li>Clic droit sur la barre de favoris → <b>« Ajouter une page… »</b> (Chrome peut dire « Ajouter un favori »).</li>
+      <li>Nom : <code>Envoyer vers mcworld</code>. URL : colle le code (<span class="keys">Ctrl</span>+<span class="keys">V</span>, ou ⌘+V sur Mac). Enregistre.</li>
+    </ol>
+    <div class="copy-box">
+      <button id="copy">Copier le code du favori</button>
+      <button class="ghost" id="show">Afficher le code</button>
+    </div>
+    <textarea id="code" hidden readonly></textarea>
+    <p class="hint" id="status"></p>
+  </section>
+
+  <p class="hint">Problème ? Dis-moi à quelle étape ça bloque et ce que tu vois à l'écran.</p>
+</main>
+<script>
+  const ta = document.getElementById("code");
+  let code = "";
+  async function load() {
+    if (code) return code;
+    const r = await fetch("bookmarklet.txt", { cache: "no-store" });
+    code = (await r.text()).trim();
+    ta.value = code;
+    return code;
+  }
+  document.getElementById("copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(await load());
+      document.getElementById("status").textContent = "Code copié. Colle-le dans l'adresse URL du nouveau favori.";
+    } catch (e) {
+      ta.hidden = false;
+      document.getElementById("status").textContent = "Copie impossible : sélectionne le texte ci-dessous et copie-le (⌘+C).";
+      ta.select();
+    }
+  };
+  document.getElementById("show").onclick = async () => {
+    ta.hidden = false;
+    await load();
+  };
+</script>
+</body>
+</html>
