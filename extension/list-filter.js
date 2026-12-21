@@ -37,8 +37,9 @@
 
   async function hasPreview(path, cache) {
     if (path in cache) return cache[path];
-    const res = await fetch(path, { credentials: "include" });
-    if (!res.ok) return null; // unknown: not cached, treated as no preview
+    let res;
+    try { res = await fetch(path, { credentials: "include" }); } catch { stats.failed++; return null; }
+    if (!res.ok) { stats.failed++; stats.lastStatus = res.status; return null; } // not cached
     const has = previewUidFromDoc(new DOMParser().parseFromString(await res.text(), "text/html")) !== null;
     cache[path] = has;
     return has;
@@ -72,6 +73,7 @@
   }
 
   let original = null; // { parent, marker, nodes }
+  const stats = { failed: 0, lastStatus: null };
 
   async function applyFilter(b) {
     const cards = currentCards();
@@ -99,10 +101,12 @@
           scanned++;
           if (r.has && matches.length < target) matches.push(r.c);
         }
-        b.textContent = `Checking 3D previews… ${scanned} maps, ${matches.length}/${target}`;
+        const failNote = stats.failed ? ` · ${stats.failed} failed (HTTP ${stats.lastStatus})` : "";
+        b.textContent = `Checking 3D previews… ${scanned} maps, ${matches.length}/${target}${failNote}`;
       }
     }
     saveCache(cache);
+    console.info("[mcw] scanned", scanned, "matches", matches.length, "failed", stats.failed, "lastStatus", stats.lastStatus);
 
     // Rebuild the grid with the matching cards, keeping the original ones for "off".
     const marker = document.createComment("mcw-3d-grid");
