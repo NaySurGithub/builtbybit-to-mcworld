@@ -66,6 +66,7 @@
 
   // Cards of listing page n, parsed from the server HTML (same cookies, same site).
   async function listingCards(n) {
+    await sleep(DELAY_MS);
     const res = await fetch(pageUrl(n), { credentials: "include" });
     if (!res.ok) return [];
     const doc = new DOMParser().parseFromString(await res.text(), "text/html");
