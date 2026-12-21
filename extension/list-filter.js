@@ -1,8 +1,12 @@
-// On BuiltByBit listing pages: adds a "3D preview only" button. When on, each map page is checked
-// for a Sketchfab 3D preview (cached), and the cards without one are hidden.
+// BuiltByBit listing pages: a "3D preview only" button.
+// When on, the grid is rebuilt with only the cards whose map has a real 3D Preview, scanning the
+// following listing pages until the page is full again. Off restores the original grid.
 (function () {
+  const CARD = ".structItem--resource";
   const RESOURCE_PATH = /^\/resources\/[^/]+\.\d+\/?$/; // e.g. /resources/some-map.94540/
   const CACHE_KEY = "mcw3d-cache";
+  const MAX_PAGES = 15; // safety limit per click
+  const CONCURRENCY = 4;
 
   // The real 3D Preview: the "3D Preview" tab link to the Sketchfab model, or the embedded #sketchfabPane.
   function previewUidFromDoc(doc) {
@@ -16,38 +20,46 @@
     return fm ? fm[1].toLowerCase() : null;
   }
 
-  function resourceLinks() {
-    const seen = new Map();
-    for (const a of document.querySelectorAll("a[href]")) {
-      let url;
-      try { url = new URL(a.getAttribute("href"), location.href); } catch { continue; }
-      if (url.hostname !== location.hostname || !RESOURCE_PATH.test(url.pathname)) continue;
-      const key = url.pathname;
-      if (!seen.has(key)) seen.set(key, { href: url.pathname, anchors: [] });
-      seen.get(key).anchors.push(a);
+  function cardLink(card) {
+    for (const a of card.querySelectorAll("a[href]")) {
+      const u = new URL(a.getAttribute("href"), location.href);
+      if (u.hostname === location.hostname && RESOURCE_PATH.test(u.pathname)) return u.pathname;
     }
-    return [...seen.values()];
-  }
-
-  function cardOf(a) {
-    return a.closest("li, article, [class*='resource'], [class*='card']") || a.parentElement;
+    return null;
   }
 
   function loadCache() {
     try { return JSON.parse(localStorage.getItem(CACHE_KEY) || "{}"); } catch { return {}; }
   }
   function saveCache(c) {
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch { /* storage full or blocked */ }
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch { /* storage blocked */ }
   }
 
-  async function hasPreview(href, cache) {
-    if (href in cache) return cache[href];
-    const res = await fetch(href, { credentials: "include" });
-    if (!res.ok) return null; // unknown: do not cache
-    const html = await res.text();
-    const has = previewUidFromDoc(new DOMParser().parseFromString(html, "text/html")) !== null;
-    cache[href] = has;
+  async function hasPreview(path, cache) {
+    if (path in cache) return cache[path];
+    const res = await fetch(path, { credentials: "include" });
+    if (!res.ok) return null; // unknown: not cached, treated as no preview
+    const has = previewUidFromDoc(new DOMParser().parseFromString(await res.text(), "text/html")) !== null;
+    cache[path] = has;
     return has;
+  }
+
+  function pageUrl(n) {
+    const u = new URL(location.href);
+    u.searchParams.set("page", String(n));
+    return u.toString();
+  }
+
+  // Cards of listing page n, parsed from the server HTML (same cookies, same site).
+  async function listingCards(n) {
+    const res = await fetch(pageUrl(n), { credentials: "include" });
+    if (!res.ok) return [];
+    const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+    return [...doc.querySelectorAll(CARD)];
+  }
+
+  function currentCards() {
+    return [...document.querySelectorAll(CARD)];
   }
 
   function mountButton(onToggle) {
@@ -59,40 +71,72 @@
     return b;
   }
 
-  async function applyFilter(b, on, links) {
+  let original = null; // { parent, marker, nodes }
+
+  async function applyFilter(b) {
+    const cards = currentCards();
+    if (!cards.length) return;
+    const target = cards.length;
+    const parent = cards[0].parentElement;
     const cache = loadCache();
-    let done = 0;
-    const queue = links.slice();
-    async function worker() {
-      while (queue.length) {
-        const link = queue.shift();
-        const has = await hasPreview(link.href, cache);
-        done++;
-        b.textContent = `Checking 3D previews… ${done}/${links.length}`;
-        for (const a of link.anchors) {
-          const card = cardOf(a);
-          if (card) card.style.display = has === false ? "none" : "";
+    const matches = [];
+    const seen = new Set();
+    let scanned = 0;
+
+    for (let page = currentPage(); page < currentPage() + MAX_PAGES && matches.length < target; page++) {
+      const pageCards = page === currentPage() ? cards : await listingCards(page);
+      if (!pageCards.length) break;
+      const queue = pageCards.filter((c) => {
+        const link = cardLink(c);
+        if (!link || seen.has(link)) return false;
+        seen.add(link);
+        return true;
+      });
+      for (let i = 0; i < queue.length && matches.length < target; i += CONCURRENCY) {
+        const batch = queue.slice(i, i + CONCURRENCY);
+        const results = await Promise.all(batch.map(async (c) => ({ c, has: await hasPreview(cardLink(c), cache) })));
+        for (const r of results) {
+          scanned++;
+          if (r.has && matches.length < target) matches.push(r.c);
         }
+        b.textContent = `Checking 3D previews… ${scanned} maps, ${matches.length}/${target}`;
       }
     }
-    await Promise.all([worker(), worker(), worker()]);
     saveCache(cache);
-    b.textContent = "3D preview only: on";
+
+    // Rebuild the grid with the matching cards, keeping the original ones for "off".
+    const marker = document.createComment("mcw-3d-grid");
+    original = { parent, marker, nodes: cards };
+    for (const c of cards) c.remove();
+    parent.insertBefore(marker, parent.firstChild);
+    const frag = document.createDocumentFragment();
+    for (const m of matches) frag.appendChild(document.importNode(m, true));
+    parent.insertBefore(frag, marker.nextSibling);
+    b.textContent = matches.length ? `3D preview only: on (${matches.length})` : "3D preview only: on (none found)";
   }
 
-  function showAll(links) {
-    for (const link of links) for (const a of link.anchors) {
-      const card = cardOf(a);
-      if (card) card.style.display = "";
+  function restore(b) {
+    if (original) {
+      const { parent, marker, nodes } = original;
+      document.querySelectorAll(CARD).forEach((n) => n.remove());
+      for (const n of nodes) parent.insertBefore(n, marker); // in order, all before the marker
+      marker.remove();
+      original = null;
     }
+    b.textContent = "3D preview only: off";
   }
 
-  const links = resourceLinks();
-  if (links.length < 5 || RESOURCE_PATH.test(location.pathname)) return; // not a listing page
+  function currentPage() {
+    return Number(new URL(location.href).searchParams.get("page")) || 1;
+  }
+
+  // Only on listing pages (not on a single map page).
+  if (RESOURCE_PATH.test(location.pathname) || currentCards().length < 3) return;
   let on = false;
-  mountButton((b) => {
-    on = !on;
-    if (on) applyFilter(b, on, links);
-    else { showAll(links); b.textContent = "3D preview only: off"; }
+  const b = mountButton(async (btn) => {
+    if (on) { restore(btn); on = false; return; }
+    on = true;
+    btn.disabled = true;
+    try { await applyFilter(btn); } finally { btn.disabled = false; }
   });
 })();
