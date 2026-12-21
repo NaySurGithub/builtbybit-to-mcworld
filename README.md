@@ -15,3 +15,7 @@ Licence: the downloader code in lib/ is from sketchfab-downloader (GPL-3.0).
 - Do not redistribute, sell or publish converted worlds of someone else's paid or licensed map unless the license allows it.
 - You are responsible for how you use the output. The author is not responsible for misuse.
 - This is not legal advice.
+
+## Metadata in each world
+
+Every converted `.mcworld` contains a small file `mcworld_info.json` at its root: the tool name, the repository URL, the version, the conversion date, and the source model id. Minecraft ignores it. It lets anyone check where a world came from.

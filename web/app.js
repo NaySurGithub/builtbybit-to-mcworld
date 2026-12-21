@@ -12,7 +12,22 @@ const { downloadModel, } = await import("./lib/pipeline.js");
 const { sanitizeName } = await import("./lib/sf-api.js");
 const { parseViewerFromEmbed } = await import("./lib/viewer.js");
 const { detectMinecraftGlb } = await import("./lib/mcdetect.js");
-const { unzipSync } = await import("https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js");
+const { unzipSync, zipSync } = await import("https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js");
+
+
+// Adds a small info file at the root of the .mcworld (ignored by Minecraft, readable by anyone who unzips it).
+const CONVERTER_INFO = {
+  generator: "builtbybit-to-mcworld",
+  repository: "https://github.com/NaySurGithub/builtbybit-to-mcworld",
+  converter: "Unmineways (WebAssembly)",
+  version: "1.0.0",
+};
+function addWorldInfo(worldBytes, sourceInfo) {
+  const files = unzipSync(worldBytes);
+  const info = { ...CONVERTER_INFO, converted_at: new Date().toISOString(), ...sourceInfo };
+  files["mcworld_info.json"] = new TextEncoder().encode(JSON.stringify(info, null, 2));
+  return zipSync(files, { level: 6 });
+}
 
 const SKETCHFAB_ORIGIN = "https://sketchfab.com";
 const $ = (id) => document.getElementById(id);
@@ -202,6 +217,13 @@ $("c3ok").onclick = async () => {
       yOffset: yRaw === "" ? null : Number(yRaw),
       noFill: $("nofill").checked,
     }, log);
+
+    res.world = addWorldInfo(res.world, {
+      source: job.uid ? "sketchfab" : "local file",
+      source_model_uid: job.uid || null,
+      source_model_name: job.info ? job.info.name : job.name,
+      world_name: $("wname").value.trim() || job.name,
+    });
 
     const m = (re) => { const x = res.stdout.match(re); return x ? Number(x[1]) : null; };
     const unmapped = m(/Unmapped Mineways tiles:\s*(\d+)/);
