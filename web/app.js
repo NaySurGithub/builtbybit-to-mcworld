@@ -216,6 +216,11 @@ $("c3ok").onclick = async () => {
       biome: Number.isInteger(biome) && biome >= 0 ? biome : 1,
       yOffset: yRaw === "" ? null : Number(yRaw),
       noFill: $("nofill").checked,
+      meta: {
+        source: job.uid ? "sketchfab" : "local-file",
+        source_model_uid: job.uid || "",
+        source_model_name: job.info ? job.info.name : job.name,
+      },
     }, log);
 
     res.world = addWorldInfo(res.world, {

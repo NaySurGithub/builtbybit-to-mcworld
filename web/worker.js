@@ -17,7 +17,7 @@ function getModule(log) {
 }
 
 self.onmessage = async (e) => {
-  const { id, glb, name, biome, yOffset, noFill } = e.data;
+  const { id, glb, name, biome, yOffset, noFill, meta } = e.data;
   const lines = [];
   const log = (line) => {
     lines.push(line);
@@ -41,6 +41,7 @@ self.onmessage = async (e) => {
     ];
     if (yOffset != null) args.push("--y-offset", String(yOffset));
     if (noFill) args.push("--no-fill-interior");
+    for (const [k, v] of Object.entries(meta || {})) args.push("--meta", `${k}=${String(v).replace(/[\r\n]/g, " ")}`);
 
     const code = M.callMain(args);
     if (code !== 0) {
