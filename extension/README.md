@@ -18,3 +18,7 @@ Click it: the Sketchfab model is read, the converter opens, and you get a `.mcwo
 - `app/`: the converter (WebAssembly build of Unmineways, same as the web version)
 
 Licence: `app/lib/` comes from sketchfab-downloader (GPL-3.0, see `app/LICENSE`).
+
+## Disclaimer
+
+Free tool, no paid service. Maps and models remain the property of their creators: convert only what you made or what your license allows (check the map's EULA on BuiltByBit). Do not redistribute or sell converted worlds of licensed maps. You are responsible for your use. Not legal advice.
