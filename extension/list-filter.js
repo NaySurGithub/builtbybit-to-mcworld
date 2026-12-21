@@ -3,8 +3,18 @@
 (function () {
   const RESOURCE_PATH = /^\/resources\/[^/]+\.\d+\/?$/; // e.g. /resources/some-map.94540/
   const CACHE_KEY = "mcw3d-cache";
-  const UID = /sketchfab\.com\/models\/([a-f0-9]{32})/i;
-  const INIT = /\.init\(\s*["']([a-f0-9]{32})["']/i;
+
+  // The real 3D Preview: the "3D Preview" tab link to the Sketchfab model, or the embedded #sketchfabPane.
+  function previewUidFromDoc(doc) {
+    for (const a of doc.querySelectorAll("a.tabs-tab")) {
+      if (a.textContent.trim().toLowerCase() !== "3d preview") continue;
+      const m = (a.getAttribute("href") || "").match(/sketchfab\.com\/models\/([a-f0-9]{32})/i);
+      if (m) return m[1].toLowerCase();
+    }
+    const frame = doc.querySelector("#sketchfabPane iframe");
+    const fm = frame && (frame.getAttribute("src") || "").match(/sketchfab\.com\/models\/([a-f0-9]{32})/i);
+    return fm ? fm[1].toLowerCase() : null;
+  }
 
   function resourceLinks() {
     const seen = new Map();
@@ -35,7 +45,7 @@
     const res = await fetch(href, { credentials: "include" });
     if (!res.ok) return null; // unknown: do not cache
     const html = await res.text();
-    const has = UID.test(html) || INIT.test(html);
+    const has = previewUidFromDoc(new DOMParser().parseFromString(html, "text/html")) !== null;
     cache[href] = has;
     return has;
   }

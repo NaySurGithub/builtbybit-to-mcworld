@@ -1,9 +1,20 @@
 // Adds a "Convert to mcworld" button on BuiltByBit resource pages that have a Sketchfab 3D preview.
 (function () {
+
+  // The real 3D Preview: the "3D Preview" tab link to the Sketchfab model, or the embedded #sketchfabPane.
+  function previewUidFromDoc(doc) {
+    for (const a of doc.querySelectorAll("a.tabs-tab")) {
+      if (a.textContent.trim().toLowerCase() !== "3d preview") continue;
+      const m = (a.getAttribute("href") || "").match(/sketchfab\.com\/models\/([a-f0-9]{32})/i);
+      if (m) return m[1].toLowerCase();
+    }
+    const frame = doc.querySelector("#sketchfabPane iframe");
+    const fm = frame && (frame.getAttribute("src") || "").match(/sketchfab\.com\/models\/([a-f0-9]{32})/i);
+    return fm ? fm[1].toLowerCase() : null;
+  }
+
   function findUid() {
-    const html = document.documentElement.outerHTML;
-    const m = html.match(/sketchfab\.com\/models\/([a-f0-9]{32})/i) || html.match(/\.init\(\s*["']([a-f0-9]{32})["']/i);
-    return m ? m[1].toLowerCase() : null;
+    return previewUidFromDoc(document);
   }
 
   function addButton(uid) {
