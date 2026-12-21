@@ -231,7 +231,8 @@ $("c3ok").onclick = async () => {
     });
 
     const m = (re) => { const x = res.stdout.match(re); return x ? Number(x[1]) : null; };
-    const unmapped = m(/Unmapped Mineways tiles:\s*(\d+)/);
+    // "Unmapped Mineways tiles: 0 (100% mapped!)" or "Unmapped Mineways tiles (9):"
+    const unmapped = m(/Unmapped Mineways tiles(?::\s*|\s*\()(\d+)/);
     const subChunks = m(/SubChunks:\s*(\d+)/);
     const chunks = m(/Chunks:\s*(\d+)/);
     const blockTypes = m(/Unique Bedrock block types:\s*(\d+)/);
