@@ -238,9 +238,11 @@ $("c3ok").onclick = async () => {
     const blockTypes = m(/Unique Bedrock block types:\s*(\d+)/);
     checks.push({
       label: "Conversion",
-      ok: unmapped === 0 && (subChunks || 0) > 0,
-      detail: `${blockTypes ?? "?"} block types · ${unmapped ?? "?"} unrecognised texture(s)`,
+      ok: (blockTypes || 0) >= 10 && (unmapped ?? 99) <= 5 && (subChunks || 0) > 0,
+      detail: `${blockTypes ?? "?"} block types · ${unmapped ?? "?"} texture type(s) not recognised`,
     });
+
+    if (!checks[checks.length - 1].ok) throw new Error("The converter did not recognise this model's textures as Mineways blocks. Nothing was saved.");
 
     // 3. Check the .mcworld is a real Bedrock world (zip with level.dat and db/)
     const entries = Object.keys(unzipSync(res.world));
